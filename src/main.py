@@ -20,6 +20,7 @@ logging.basicConfig(
 )
 
 from galyleo_object_manager import GalyleoObjectManager, GalyleoNotFoundException, GalyleoNotPermittedException
+from sdml_export import sdml_document
 
 
   # must agree with the secret key  for Galyleo in the hub's config.yaml
@@ -899,10 +900,23 @@ def view_dashboard(user):
 @app.route('/services/galyleo/download_table')
 @authenticated
 def download_table(user):
+  '''
+  Download a table as an SDML file. The table is named by the "table" URL
+  parameter, in any form _object_from_name accepts.
+  Parameters:
+    user: the authenticated Hub user (supplied by @authenticated)
+  Returns:
+    A JSON attachment named <table>.sdml holding the table as an SDML
+    RowTable: its schema and all of its rows, with dates and times as ISO
+    8601 strings (see sdml_export.sdml_document).
+  Side Effects:
+    Aborts with 400 if "table" is missing or malformed, 403 if the user
+    can't read the table, 404 if it doesn't exist.
+  '''
   parms = _get_parameters_get(['table'])
   email = _get_email(user)
   table = _get_table_if_permitted(parms['table'], email)
-  sdml = dumps({"schema": table.schema, "rows": table.get_filtered_rows(None, [])}, indent=2)
+  sdml = dumps(sdml_document(table.schema, table.get_filtered_rows(None, [])), indent=2)
   base_name = parms['table'].split('/')[-1]
   filename = base_name if base_name.endswith('.sdml') else base_name + '.sdml'
   response = make_response(sdml)
